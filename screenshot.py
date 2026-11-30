@@ -369,6 +369,9 @@ def generate_html_report(data):
         .status-green {{
             color: #00d305;
         }}
+        .status_purple {{
+            color: #a800fa;
+        }}
         
         .status-wRed {{
             color: #d60000;
@@ -578,7 +581,7 @@ def generate_html_report(data):
         am8_wuzhou_QK += '<span class="status-red">水位低(<2.5m)&nbsp;</span>'
 
     if float(am8_wuzhou_data) < 2:   #早八点梧州水位较低（<2m 预留警告语句）
-        am8_wuzhou_color = 'red'
+        am8_wuzhou_color = 'purple'
         am8_wuzhou_QK += '<span class="status-red">水位极低(<2m)&nbsp;</span>'
 
     if am8_wuzhou_QK == '':   #如果没有任何情况 只显示正常
@@ -743,12 +746,26 @@ def generate_html_report(data):
         station_warning += '水位快速上涨（一小时涨幅达0.2米）！请密切关注水位变化！'
 
     #梧州是否需要水位过低警告
-    if float(latest_wuzhou_data) < 4:
+    if float(latest_wuzhou_data) < 4 and float(latest_wuzhou_data) >= 2.5:
         latest_wuzhou_wSymbol = '⚠️'
         latest_wuzhou_QK += '<span class="status-orange">水位较低&nbsp;</span>'
         latest_wuzhou_color = 'orange'
         station_warning += '<br> &nbsp;'
-        station_warning += '梧州水位过低，可能影响船舶通航！'
+        station_warning += '梧州水位较低，可能影响船舶通航！'
+
+    if float(latest_wuzhou_data) >= 2 and float(latest_wuzhou_data) < 2.5:
+        latest_wuzhou_wSymbol = '⚠️'
+        latest_wuzhou_QK += '<span class="status-red">水位低(<2.5米)&nbsp;</span>'
+        latest_wuzhou_color = 'red'
+        station_warning += '<br> &nbsp;'
+        station_warning += '梧州水位低于2.5米！'
+
+    if float(latest_wuzhou_data) < 2:
+        latest_wuzhou_wSymbol = '⚠️'
+        latest_wuzhou_QK += '<span class="status-purple">水位低(<2米)&nbsp;</span>'
+        latest_wuzhou_color = 'purple'
+        station_warning += '<br> &nbsp;'
+        station_warning += '梧州水位低于2米！'
 
     swC = "green"
     
@@ -1434,7 +1451,9 @@ def main():
     print("=" * 60)
 
     # 检查今天的早八点数据是否已经全部爬取完毕
-    today_tag = datetime.now().strftime('%y%m%d')
+    today_tag = datetime.now().strftime('%Y%m%d')
+    print(f"今天日期: {today_tag}")
+
     skip_am8_crawl = False
     existing_historical = load_data()
     if existing_historical:
@@ -1449,7 +1468,7 @@ def main():
         all_today = all(item.get('数据日期') == today_tag for item in check_items)
         if all_today:
             skip_am8_crawl = True
-            print(f"今天的早八点数据已全部爬取完毕（数据日期: {today_tag}），跳过爬取")
+            print(f"今天的早八点数据已全部爬取完毕（数据日期均为: {today_tag}），跳过爬取")
 
     if not skip_am8_crawl:
         # 设置请求头，模拟浏览器访问
