@@ -1,6 +1,7 @@
 import requests
 import time
 from bs4 import BeautifulSoup
+import schedule
 import re
 import json
 from datetime import datetime
@@ -1080,7 +1081,7 @@ def generate_html_report(data):
                     <span class="status-value status-{latest_wuzhou_wcolor}">
                         {latest_wuzhou_change}m{latest_wuzhou_desc}&nbsp;
                     </span>
-                <span class="status-label">实时水位状态：</span>
+                <span class="status-label">实时水位情况：</span>
                     <span class="status-value">
                         {latest_wuzhou_QK}
                     </span>
@@ -1094,7 +1095,7 @@ def generate_html_report(data):
                     <span class="status-value status-{am8_wuzhou_wcolor}">
                         {am8_wuzhou_change}m{am8_wuzhou_desc}
                     </span> 
-                <span class="status-label">早八点状态：</span>
+                <span class="status-label">早八点水位情况：</span>
                     <span class="status-value">
                         {am8_wuzhou_QK}
                     </span>
@@ -1102,22 +1103,23 @@ def generate_html_report(data):
             <div class="status-item">
                 <span class="status-label">整体情况：</span>
                 <span class="status-value status-blue" style="font-size:50px;">
-                    {latest_stationNumber}<span style="font-size:25px;"> 个测站&nbsp;&nbsp;&nbsp;</span>
+                    {latest_stationNumber}<span style="font-size:25px;"> 个测站&nbsp;&nbsp;</span>
                 </span>
                 <span class="status-value status-red" style="font-size:50px;">
-                    {latest_warningNumber}<span style="font-size:25px;"> 站超警&nbsp;&nbsp;&nbsp;</span>
+                    {latest_warningNumber}<span style="font-size:25px;"> 站超警&nbsp;&nbsp;</span>
                 </span>
                 <span class="status-value status-wRed" style="font-size:50px;">
-                    {latest_upNumber}<span style="font-size:25px;"> 站涨水&nbsp;&nbsp;&nbsp;</span>
+                    {latest_upNumber}<span style="font-size:25px;"> 站涨水&nbsp;&nbsp;</span>
                 </span>
                 <span class="status-value status-wGreen" style="font-size:50px;">
-                    {latest_downNumber}<span style="font-size:25px;"> 站落水&nbsp;&nbsp;&nbsp;</span>
+                    {latest_downNumber}<span style="font-size:25px;"> 站落水&nbsp;&nbsp;</span>
                 </span>
 
-                <span class="status-label">梧州早八点：连续</span>
+                <span class="status-label">梧州早八点水位：连续</span>
                 <span class="status-value status-red" style="font-size:50px;">
                     {am8_wuzhou_D25}<span style="font-size:25px;"> 天低于2.5米&nbsp;</span>
                 </span>
+                <span class="status-label">连续</span>
                 <span class="status-value status-purple" style="font-size:50px;">
                     {am8_wuzhou_D2}<span style="font-size:25px;"> 天低于2米&nbsp;</span>
                 </span>
@@ -1187,7 +1189,7 @@ def generate_html_report(data):
 """
 
     # 准备图表数据 - 只显示最新的14条记录 只要实时水位的变化图（先看最近14小时内的）
-    chart_data = realtime_history[-14:] if len(realtime_history) > 14 else realtime_history
+    chart_data = realtime_history[-16:] if len(realtime_history) > 16 else realtime_history
     # 横坐标取数据时间（TM字段，格式如 "11-24 09:00"），转换为 "24日09:00" 的格式
     labels = []
     for record in chart_data:
@@ -1821,3 +1823,9 @@ def main():
 
 if __name__ == "__main__":
     main()
+    
+    # 调度main函数 每一小时执行一次
+    schedule.every(59).minutes.do(main)
+    while True:
+        schedule.run_pending()
+        time.sleep(1)

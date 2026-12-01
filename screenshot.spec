@@ -12,7 +12,7 @@ a = Analysis(
     pathex=[],
     binaries=[],
     datas=datas,
-    hiddenimports=['bs4', 'requests', 'urllib3'],
+    hiddenimports=['bs4', 'requests', 'urllib3', 'schedule'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
@@ -21,7 +21,7 @@ a = Analysis(
     win_private_assemblies=False,
     cipher=block_cipher,
     noarchive=False,
-    distpath='XiJiang_Water_level',  # 输出目录名称
+    distpath='XiJiangWater',  # 输出目录名称
     workpath='build',    # 工作目录名称
 )
 
@@ -34,7 +34,7 @@ exe = EXE(
     a.zipfiles,
     a.datas,
     [],
-    name='水位数据爬取',
+    name='浔水观澜',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
