@@ -329,8 +329,7 @@ def calc_wuzhou_consecutive_days(historical_data):
         if stop_below_2 and stop_below_25 and stop_above_2 and stop_above_25:
             break
 
-        print("计算梧州连续天数中...")
-
+    print("计算梧州连续天数中...")
     return result
 
 
@@ -659,11 +658,11 @@ def generate_html_report(data):
 
     if float(am8_wuzhou_data) < 2.5 and float(am8_wuzhou_data) >= 2:    #早八点梧州水位较低（<2.5m >2m 预留警告语句）
         am8_wuzhou_color = 'red'
-        am8_wuzhou_QK += '<span class="status-red">水位低(<2.5m)&nbsp;</span>'
+        am8_wuzhou_QK += '<span class="status-red">水位低(<2.5米)&nbsp;</span>'
 
     if float(am8_wuzhou_data) < 2:   #早八点梧州水位较低（<2m 预留警告语句）
         am8_wuzhou_color = 'purple'
-        am8_wuzhou_QK += '<span class="status-red">水位极低(<2m)&nbsp;</span>'
+        am8_wuzhou_QK += '<span class="status-red">水位极低(<2米)&nbsp;</span>'
 
     if am8_wuzhou_QK == '':   #如果没有任何情况 只显示正常
         am8_wuzhou_QK += '<span class="status-blue">水位正常&nbsp;</span>'
@@ -1103,16 +1102,16 @@ def generate_html_report(data):
             <div class="status-item">
                 <span class="status-label">整体情况：</span>
                 <span class="status-value status-blue" style="font-size:50px;">
-                    {latest_stationNumber} <span style="font-size:25px;">个测站&nbsp;&nbsp;&nbsp;</span>
+                    {latest_stationNumber}<span style="font-size:25px;"> 个测站&nbsp;&nbsp;&nbsp;</span>
                 </span>
                 <span class="status-value status-red" style="font-size:50px;">
-                    {latest_warningNumber} <span style="font-size:25px;">站超警&nbsp;&nbsp;&nbsp;</span>
+                    {latest_warningNumber}<span style="font-size:25px;"> 站超警&nbsp;&nbsp;&nbsp;</span>
                 </span>
                 <span class="status-value status-wRed" style="font-size:50px;">
-                    {latest_upNumber} <span style="font-size:25px;">站涨水&nbsp;&nbsp;&nbsp;</span>
+                    {latest_upNumber}<span style="font-size:25px;"> 站涨水&nbsp;&nbsp;&nbsp;</span>
                 </span>
                 <span class="status-value status-wGreen" style="font-size:50px;">
-                    {latest_downNumber} <span style="font-size:25px;">站落水&nbsp;&nbsp;&nbsp;</span>
+                    {latest_downNumber}<span style="font-size:25px;"> 站落水&nbsp;&nbsp;&nbsp;</span>
                 </span>
 
                 <span class="status-label">梧州早八点：连续</span>
@@ -1799,19 +1798,18 @@ def main():
                 f"低于2.5米={consecutive_days['低于2.5米连续天数']}天, "
                 f"高于2米={consecutive_days['高于2米连续天数']}天, "
                 f"高于2.5米={consecutive_days['高于2.5米连续天数']}天")
+            
+            if consecutive_days['低于2米连续天数'] == 7:
+                print("梧州早八点水位已连续7天低于2米，发送邮箱通知")
+            if consecutive_days['低于2.5米连续天数'] == 7:
+                print("梧州早八点水位已连续7天低于2.5米，发送邮箱通知")
+            if consecutive_days['高于2米连续天数'] == 7:
+                print("梧州早八点水位已连续7天高于2米，发送邮箱通知")
+            if consecutive_days['高于2.5米连续天数'] == 7:
+                print("梧州早八点水位已连续7天高于2.5米，发送邮箱通知")
 
     else:
         print("跳过早八点数据保存（今天已爬取完毕）")
-
-    # 计算梧州早八点水位连续天数，并存入最新记录 
-    #consecutive_days = calc_wuzhou_consecutive_days(historical_data)
-    #if historical_data:
-        #historical_data[-1]['梧州连续天数'] = consecutive_days
-        #save_data(historical_data)
-        #print(f"梧州连续天数: 低于2米={consecutive_days['低于2米连续天数']}天, "
-              #f"低于2.5米={consecutive_days['低于2.5米连续天数']}天, "
-              #f"高于2米={consecutive_days['高于2米连续天数']}天, "
-              #f"高于2.5米={consecutive_days['高于2.5米连续天数']}天")
 
     # 生成HTML报告
     print("\n正在生成HTML可视化报告...")
