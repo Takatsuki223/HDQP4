@@ -559,7 +559,8 @@ def generate_html_report(data):
         am8_wuzhou_wcolor = sorted_data[-1].get('站点数据',{}).get('梧州', {}).get('颜色', 'black')
         am8_wuzhou_desc = sorted_data[-1].get('站点数据',{}).get('梧州', {}).get('情况', '-')
         am8_wuzhou_data = sorted_data[-1].get('站点数据',{}).get('梧州', {}).get('水位', '0')
-        am8_wuzhou_change = sorted_data[-1].get('站点数据',{}).get('梧州', {}).get('变化值', '0')     
+        am8_wuzhou_change = sorted_data[-1].get('站点数据',{}).get('梧州', {}).get('变化值', '0')
+        am8_wuzhou_datatime = sorted_data[-1].get('站点数据',{}).get('梧州', {}).get('数据日期', '20260101') 
 
         am8_wuzhou_D2 = sorted_data[-1].get('梧州连续天数',{}).get('低于2米连续天数', '0')
         am8_wuzhou_D25 = sorted_data[-1].get('梧州连续天数',{}).get('低于2.5米连续天数', '0')
@@ -1038,6 +1039,11 @@ def generate_html_report(data):
     else:
         reservoir_warning += '无预警信息'
 
+    today = datetime.now().strftime('%Y%m%d')
+    am8_wuzhou_time = '昨日'
+    if am8_wuzhou_datatime == today:
+        am8_wuzhou_time = '今日'
+
     #各站点是否获取数据标识
     wzS = '❎︎'
     pnS = '❎︎'
@@ -1087,7 +1093,7 @@ def generate_html_report(data):
                     </span>
             </div>
             <div class="status-item">
-                <span class="status-label">今早八点梧州水位：</span>
+                <span class="status-label">{am8_wuzhou_time}早八点梧州水位：</span>
                     <span class="status-value status-{am8_wuzhou_color}">
                         {am8_wuzhou_data}m&nbsp;
                     </span>
@@ -1180,7 +1186,7 @@ def generate_html_report(data):
             <img src="river.jpg" alt="西江流域图">
         </div>
         <div class="cc">
-            <span style="color:#414141; font-size:120%"> 站点数据是否获取 </span> <span class="cc" style="font-size:75%">&nbsp;&nbsp;&nbsp;&nbsp;已获取到数据 </span><span class="c-c" style="font-size:75%">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;未获取到数据</span> <br>
+            <span style="color:#414141; font-size:120%"> 站点数据是否获取 </span> <span class="cc" style="font-size:75%">&nbsp;&nbsp;&nbsp;&nbsp;已获取到数据 </span><span class="c-c" style="font-size:75%">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;未获取到数据&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#727272;">大藤峡枢纽、贵港枢纽数据可能会在10点左右才更新，请耐心等待</span></span> <br>
             <div style="display: flex; justify-content:space-between; align-items: center;">
                 <span class="c{latest_wuzhou_desc}c">&nbsp;&nbsp;{wzS}梧州</span><span class="c{latest_pn_desc}c">{pnS}平南</span><span class="c{latest_gg_desc}c">{ggS}贵港</span><span class="c{latest_nn_desc}c">{nnS}南宁</span><span class="c{latest_wuxuan_desc}c">{wxS}武宣</span><span class="c{latest_laibing_desc}c">{lbS}来宾</span><span class="c{am8_changzhou_rkll}c">{czS}长洲枢纽</span><span class="c{am8_datengxia_rkll}c">{dtxS}大藤峡枢纽</span><span class="c{am8_guigang_rkll}c">{GgS}贵港枢纽&nbsp;&nbsp;</span>
             </div>
@@ -1823,9 +1829,12 @@ def main():
 
 if __name__ == "__main__":
     main()
-    
-    # 调度main函数 每一小时执行一次
-    schedule.every(59).minutes.do(main)
-    while True:
-        schedule.run_pending()
-        time.sleep(1)
+
+    # 循环测试位
+    loop_tag = 1
+    if loop_tag == 1:
+        # 调度main函数 每一小时执行一次，先试试3分钟一次
+        schedule.every(3).minutes.do(main)
+        while True:
+            schedule.run_pending()
+            time.sleep(1)
