@@ -840,26 +840,26 @@ def generate_html_report(data):
         latest_wuzhou_QK += '<span class="status-red">水位低(<2.5米)&nbsp;</span>'
         latest_wuzhou_color = 'red'
         station_warning += '<br> &nbsp;'
-        station_warning += '梧州水位低于2.5米！'
+        station_warning += '梧州实时水位低于2.5米！'
 
     if float(latest_wuzhou_data) < 2:
         latest_wuzhou_wSymbol = '⚠️'
         latest_wuzhou_QK += '<span class="status-purple">水位低(<2米)&nbsp;</span>'
         latest_wuzhou_color = 'purple'
         station_warning += '<br> &nbsp;'
-        station_warning += '梧州水位低于2米！'
+        station_warning += '梧州实时水位低于2米！'
 
     if float(am8_wuzhou_D2) >= 7:
         station_warning += '<br> &nbsp;'
         station_warning += '梧州早八点水位已连续'
         station_warning += am8_wuzhou_D2
-        station_warning += '天低于2米，注意触发补贴！'
+        station_warning += '天低于2米，已触发枯水补贴！'
 
     if float(am8_wuzhou_D25) >= 7:
         station_warning += '<br> &nbsp;'
         station_warning += '梧州早八点水位已连续'
         station_warning += am8_wuzhou_D25
-        station_warning += '天低于2.5米，注意触发补贴！'
+        station_warning += '天低于2.5米，已触发枯水补贴！'
 
     swC = "green"
     
@@ -1186,7 +1186,7 @@ def generate_html_report(data):
             <img src="river.jpg" alt="西江流域图">
         </div>
         <div class="cc">
-            <span style="color:#414141; font-size:120%"> 站点数据是否获取 </span> <span class="cc" style="font-size:75%">&nbsp;&nbsp;&nbsp;&nbsp;已获取到数据 </span><span class="c-c" style="font-size:75%">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;未获取到数据&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#727272;">大藤峡枢纽、贵港枢纽数据可能会在10点左右才更新，请耐心等待</span></span> <br>
+            <span style="color:#414141; font-size:120%"> 站点数据是否获取 </span> <span class="cc" style="font-size:75%">&nbsp;&nbsp;&nbsp;&nbsp;已获取到数据 </span><span class="c-c" style="font-size:75%">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;未获取到数据&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#727272;">大藤峡枢纽、贵港枢纽数据可能会在10点左右才更新，请耐心等待</span></span> <br>
             <div style="display: flex; justify-content:space-between; align-items: center;">
                 <span class="c{latest_wuzhou_desc}c">&nbsp;&nbsp;{wzS}梧州</span><span class="c{latest_pn_desc}c">{pnS}平南</span><span class="c{latest_gg_desc}c">{ggS}贵港</span><span class="c{latest_nn_desc}c">{nnS}南宁</span><span class="c{latest_wuxuan_desc}c">{wxS}武宣</span><span class="c{latest_laibing_desc}c">{lbS}来宾</span><span class="c{am8_changzhou_rkll}c">{czS}长洲枢纽</span><span class="c{am8_datengxia_rkll}c">{dtxS}大藤峡枢纽</span><span class="c{am8_guigang_rkll}c">{GgS}贵港枢纽&nbsp;&nbsp;</span>
             </div>
@@ -1539,9 +1539,13 @@ def main():
     import os
 
     # 设置标准输出编码为 UTF-8，避免 Windows 终端 GBK 编码问题
-    if sys.platform == 'win32':
+    # 只在第一次调用时设置，避免 schedule 重复调用时 buffer 已关闭导致报错
+    # console=False（无终端窗口）时 sys.stdout 为 None，需要跳过
+    if sys.platform == 'win32' and sys.stdout is not None:
         import io
-        sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+        if not getattr(sys, '_stdout_configured', False):
+            sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+            sys._stdout_configured = True
 
     # ============================================================
     # 第一步：爬取实时水情数据（广西水利厅 API）
@@ -1833,8 +1837,8 @@ if __name__ == "__main__":
     # 循环测试位
     loop_tag = 1
     if loop_tag == 1:
-        # 调度main函数 每一小时执行一次，先试试3分钟一次
-        schedule.every(3).minutes.do(main)
+        # 调度main函数 每一小时执行一次，先试试2分钟一次
+        schedule.every(59).minutes.do(main)
         while True:
             schedule.run_pending()
             time.sleep(1)
