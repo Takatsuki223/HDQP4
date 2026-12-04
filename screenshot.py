@@ -6,7 +6,6 @@ import re
 import json
 from datetime import datetime
 import os
-import base64
 import sys
 
 
@@ -1376,63 +1375,76 @@ def parse_water_level_data(html_content, publish_date):
 
 def ocr_image(img_filename):
     """对图片进行OCR识别，返回识别结果"""
-    ocr_url = "https://open.bigmodel.cn/api/paas/v4/layout_parsing"
+    #测试deepseek的ocr的服务
+    api = 'sk-4d10137273d64d0bad9a8215fe24a112'
 
     with open(os.path.join(get_app_dir(), img_filename), "rb") as f:
-        file_base64 = "data:image/png;base64," + base64.b64encode(f.read()).decode("utf-8")
+        response = requests.post(
+            "https://api.deepseek.com/v1/tools/ocr",
+            headers={"Authorization": f"Bearer {api}"},
+            data={"purpose": "text_recognition"},
+            files={"file": f},
+            timeout=300,
+        )
+        response.raise_for_status()
+        result = response.json()
+        if "error" in result:
+            raise RuntimeError(result["error"]["message"])
+        for page in result["pages"]:
+            print(page["text"])
 
-    payload = {
-        "model": "glm-ocr",
-        "file": file_base64,
-        "return_crop_images": False,
-        "need_layout_visualization": False
-    }
-    ocr_headers = {
-        "Authorization": "Bearer 86039bcf560d4f18b77f53e0e04e5166.GgAtkKiN9TUSAcpp",
-        "Content-Type": "application/json"
-    }
-
-    response = requests.post(ocr_url, json=payload, headers=ocr_headers, timeout=60)
-    print(f"OCR识别完成")
-    return response.text
+    print(f"\nOCR识别完成\n")
+    return result
 
 
-def parse_ocr_reservoir_data(ocr_json_str, publish_date):
+def parse_ocr_reservoir_data(ocr_result, publish_date):
     #用于标记数据日期
     Today_str2 = datetime.now().strftime('%Y%m%d')
     """从OCR识别结果中解析水库/枢纽数据"""
     target_reservoirs = ['贵港枢纽', '大藤峡枢纽']
     results = {}
 
-    try:
-        ocr_data = json.loads(ocr_json_str)
-    except json.JSONDecodeError:
-        print("OCR结果JSON解析失败")
-        return results
+    # 新OCR模型返回的是dict，数据在 pages -> text 中
+    if isinstance(ocr_result, dict):
+        pages = ocr_result.get('pages', [])
+        all_text = ''
+        for page in pages:
+            all_text += page.get('text', '') + '\n'
+    else:
+        # 兼容旧的JSON字符串格式
+        try:
+            ocr_data = json.loads(ocr_result) if isinstance(ocr_result, str) else ocr_result
+        except (json.JSONDecodeError, TypeError):
+            print("OCR结果解析失败")
+            return results
+        # 旧格式 layout_details
+        all_text = ''
+        layout_details = ocr_data.get('layout_details', [])
+        for page in layout_details:
+            for item in page:
+                all_text += item.get('content', '') + '\n'
+        # 也尝试 pages -> text
+        if not all_text:
+            for page in ocr_data.get('pages', []):
+                all_text += page.get('text', '') + '\n'
 
-    # layout_details 是一个列表的列表（按页）
-    layout_details = ocr_data.get('layout_details', [])
-    for page in layout_details:
-        for item in page:
-            content = item.get('content', '')
-            # 只处理包含通航建筑物流量信息表的表格内容
-            if '通航建筑物' in content and '<table' in content:
-                soup = BeautifulSoup(content, 'html.parser')
-                # 查找表格中的所有行
-                rows = soup.find_all('tr')
-                
-                # 遍历每一行，提取数据
+    # 从文本中提取所有 <table> 内容
+    if '<table' in all_text:
+        soup = BeautifulSoup(all_text, 'html.parser')
+        tables = soup.find_all('table')
+        for table in tables:
+            table_text = table.get_text()
+            # 只处理包含目标枢纽名称的表格
+            if any(name in table_text for name in target_reservoirs):
+                rows = table.find_all('tr')
                 for row in rows:
-                    # 获取所有单元格（td 和 th），处理 colspan 属性
                     cells = []
                     for cell in row.find_all(['td', 'th']):
                         cell_text = cell.get_text(strip=True)
-                        # 处理 colspan 属性，将单元格内容重复多次
                         colspan = int(cell.get('colspan', 1))
                         for _ in range(colspan):
                             cells.append(cell_text)
                     
-                    # 需要至少 6 个单元格才能提取数据
                     if len(cells) >= 6:
                         reservoir_name = cells[0]
                         if reservoir_name in target_reservoirs:
@@ -1442,7 +1454,6 @@ def parse_ocr_reservoir_data(ocr_json_str, publish_date):
                             inflow = cells[4]
                             outflow = cells[5]
 
-                            # 计算是否放水：出库流量 >= 入库流量则为1，否则为0
                             try:
                                 inflow_float = float(inflow)
                                 outflow_float = float(outflow)
@@ -1450,7 +1461,6 @@ def parse_ocr_reservoir_data(ocr_json_str, publish_date):
                             except (ValueError, TypeError):
                                 is_releasing = 0
 
-                            # 组合完整日期时间
                             full_datetime = f"{publish_date} {observation_time}"
 
                             results[reservoir_name] = {
