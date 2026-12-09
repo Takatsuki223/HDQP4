@@ -543,16 +543,19 @@ def generate_html_report(data):
         am8_datengxia_fs = sorted_data[-1].get('枢纽数据',{}).get('大藤峡枢纽', {}).get('是否放水', '0')
         am8_datengxia_rkll = sorted_data[-1].get('枢纽数据',{}).get('大藤峡枢纽', {}).get('入库流量', '-')
         am8_datengxia_ckll = sorted_data[-1].get('枢纽数据',{}).get('大藤峡枢纽', {}).get('出库流量', '0')
+        am8_datengxia_dataTime = sorted_data[-1].get('枢纽数据',{}).get('大藤峡枢纽', {}).get('数据日期', '20260101')
 
         am8_guigang_data = sorted_data[-1].get('枢纽数据',{}).get('贵港枢纽', {}).get('上游水位', '0')
         am8_guigang_fs = sorted_data[-1].get('枢纽数据',{}).get('贵港枢纽', {}).get('是否放水', '0')
         am8_guigang_rkll = sorted_data[-1].get('枢纽数据',{}).get('贵港枢纽', {}).get('入库流量', '-')
         am8_guigang_ckll = sorted_data[-1].get('枢纽数据',{}).get('贵港枢纽', {}).get('出库流量', '0')
+        am8_guigang_dataTime = sorted_data[-1].get('枢纽数据',{}).get('贵港枢纽', {}).get('数据日期', '20260101')
 
         am8_changzhou_data = sorted_data[-1].get('枢纽数据',{}).get('长洲船闸', {}).get('上游水位', '0')
         am8_changzhou_fs = sorted_data[-1].get('枢纽数据',{}).get('长洲船闸', {}).get('是否放水', '0')
         am8_changzhou_rkll = sorted_data[-1].get('枢纽数据',{}).get('长洲船闸', {}).get('入库流量', '-')
         am8_changzhou_ckll = sorted_data[-1].get('枢纽数据',{}).get('长洲船闸', {}).get('出库流量', '0')
+        am8_changzhou_dataTime = sorted_data[-1].get('枢纽数据',{}).get('长洲船闸', {}).get('数据日期', '20260101')
 
         #因为实时数据要和早八点数据分开，所以单独取出早八点数据新建变量
         am8_wuzhou_wcolor = sorted_data[-1].get('站点数据',{}).get('梧州', {}).get('颜色', 'black')
@@ -1066,11 +1069,11 @@ def generate_html_report(data):
         ggS = '✅'
     if latest_nn_desc != '-':
         nnS = '✅'
-    if am8_changzhou_rkll != '-':
+    if am8_changzhou_rkll != '-' and am8_changzhou_dataTime == today:
         czS = '✅'
-    if am8_guigang_rkll != '-':
+    if am8_guigang_rkll != '-' and am8_guigang_dataTime == today:
         GgS = '✅'
-    if am8_datengxia_rkll != '-':
+    if am8_datengxia_rkll != '-' and am8_datengxia_dataTime == today:
         dtxS = '✅'
 
     # 添加状态显示区域
@@ -1185,7 +1188,7 @@ def generate_html_report(data):
             <img src="river.jpg" alt="西江流域图">
         </div>
         <div class="cc">
-            <span style="color:#414141; font-size:120%"> 站点数据是否获取 </span> <span class="cc" style="font-size:75%">&nbsp;&nbsp;&nbsp;&nbsp;已获取到数据 </span><span class="c-c" style="font-size:75%">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;未获取到数据&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#727272;">大藤峡枢纽、贵港枢纽数据可能会在10点左右才更新，请耐心等待</span></span> <br>
+            <span style="color:#414141; font-size:120%"> 最新实时数据/今日早八点数据是否获取 </span> <span class="cc" style="font-size:75%">&nbsp;&nbsp;&nbsp;&nbsp;已获取到数据 </span><span class="c-c" style="font-size:75%">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;未获取到数据&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#727272;">大藤峡枢纽、贵港枢纽数据可能会在10点左右才更新，请耐心等待</span></span> <br>
             <div style="display: flex; justify-content:space-between; align-items: center;">
                 <span class="c{latest_wuzhou_desc}c">&nbsp;&nbsp;{wzS}梧州</span><span class="c{latest_pn_desc}c">{pnS}平南</span><span class="c{latest_gg_desc}c">{ggS}贵港</span><span class="c{latest_nn_desc}c">{nnS}南宁</span><span class="c{latest_wuxuan_desc}c">{wxS}武宣</span><span class="c{latest_laibing_desc}c">{lbS}来宾</span><span class="c{am8_changzhou_rkll}c">{czS}长洲枢纽</span><span class="c{am8_datengxia_rkll}c">{dtxS}大藤峡枢纽</span><span class="c{am8_guigang_rkll}c">{GgS}贵港枢纽&nbsp;&nbsp;</span>
             </div>
@@ -1376,7 +1379,7 @@ def parse_water_level_data(html_content, publish_date):
 def ocr_image(img_filename):
     """对图片进行OCR识别，返回识别结果"""
     #测试deepseek的ocr的服务
-    api = 'sk-4d10137273d64d0bad9a8215fe24a112'
+    api = 'sk-a235d1646c04491096ae888bf57b2292'
 
     with open(os.path.join(get_app_dir(), img_filename), "rb") as f:
         response = requests.post(
@@ -1851,4 +1854,4 @@ if __name__ == "__main__":
         schedule.every(59).minutes.do(main)
         while True:
             schedule.run_pending()
-            time.sleep(1)
+            time.sleep(30)
