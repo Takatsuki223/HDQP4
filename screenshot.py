@@ -333,6 +333,114 @@ def calc_wuzhou_consecutive_days(historical_data):
     return result
 
 
+def calc_wuzhou_forecast(realtime_history, hours=3):
+    """基于梧州实时水位历史数据，预测未来N小时的水位
+
+    算法：取最近5个数据点，计算平均每小时变化率，线性外推。
+    如果数据点不足，则用能取到的点计算。
+
+    返回:
+      {
+        'forecast_values': [float, ...],  # 未来N小时的预报水位值列表
+        'forecast_labels': [str, ...],    # 对应的标签如 "15:00"
+        'forecast_text': str,             # 文字描述
+        'forecast_trend': str,            # '上升' / '下降' / '平稳'
+      }
+    """
+    result = {
+        'forecast_values': [],
+        'forecast_labels': [],
+        'forecast_text': '数据不足，无法预报',
+        'forecast_trend': '平稳',
+    }
+
+    if not realtime_history or len(realtime_history) < 2:
+        return result
+
+    # 提取梧州最近的水位数据
+    wuzhou_data = []
+    for batch in realtime_history:
+        rt_data = batch.get('站点实时数据', {})
+        wuzhou = rt_data.get('梧州', {})
+        z = wuzhou.get('Z')
+        tm = wuzhou.get('TM', '')
+        if z is not None:
+            try:
+                wuzhou_data.append({
+                    'Z': float(z),
+                    'TM': str(tm),
+                })
+            except (ValueError, TypeError):
+                pass
+
+    if len(wuzhou_data) < 2:
+        return result
+
+    # 取最近3个点（或全部）
+    recent = wuzhou_data[-3:] if len(wuzhou_data) >= 3 else wuzhou_data
+
+    # 计算平均每小时变化率
+    total_change = 0.0
+    total_hours = 0
+    for i in range(1, len(recent)):
+        delta = recent[i]['Z'] - recent[i-1]['Z']
+        # 尝试从TM中提取时间差（假设每小时一个数据点）
+        total_change += delta
+        total_hours += 1
+
+    if total_hours == 0:
+        return result
+
+    avg_rate_per_hour = total_change / total_hours  # 每小时平均变化
+
+    # 当前最新水位
+    current_z = recent[-1]['Z']
+
+    # 预报未来N小时
+    forecast_values = []
+    forecast_labels = []
+    for h in range(1, hours + 1):
+        forecast_z = round(current_z + avg_rate_per_hour * h, 2)
+        forecast_values.append(forecast_z)
+
+        # 计算预报时间标签
+        last_tm = str(recent[-1]['TM'])
+        match = re.search(r'(\d{2})-(\d{2})\s+(\d{2}):(\d{2})', last_tm)
+        if match:
+            month = int(match.group(1))
+            day = int(match.group(2))
+            hour = int(match.group(3))
+            minute = int(match.group(4))
+            # 简单加小时，不处理跨月
+            new_hour = hour + h
+            new_day = day
+            new_month = month
+            while new_hour >= 24:
+                new_hour -= 24
+                new_day += 1
+            forecast_labels.append(f"{new_day}日{new_hour:02d}:{minute:02d}")
+        else:
+            forecast_labels.append(f"+{h}h")
+
+    # 趋势判断
+    if avg_rate_per_hour > 0.01:
+        trend = '上升'
+    elif avg_rate_per_hour < -0.01:
+        trend = '下降'
+    else:
+        trend = '较平稳'
+
+    # 文字描述
+    direction = '▲' if avg_rate_per_hour > 0 else ('▼' if avg_rate_per_hour < 0 else '→')
+    result['forecast_values'] = forecast_values
+    result['forecast_labels'] = forecast_labels
+    result['forecast_text'] = f"预计{hours}小时后水位为{forecast_values[-1]}m（{trend}{direction}）"
+    result['forecast_trend'] = trend
+
+    print(f"梧州水位预报: {result['forecast_text']}")
+    return result
+
+
 def generate_html_report(data):
     """生成HTML可视化报告"""
     html_content = f"""<!DOCTYPE html>
@@ -829,6 +937,8 @@ def generate_html_report(data):
     if s3 != 0:
         station_warning += '水位快速上涨（一小时涨幅达0.2米）！请密切关注水位变化！'
 
+    am8_wuzhou_BT = ' '
+
     #梧州是否需要水位过低警告
     if float(latest_wuzhou_data) < 4 and float(latest_wuzhou_data) >= 2.5:
         latest_wuzhou_wSymbol = '⚠️'
@@ -854,14 +964,16 @@ def generate_html_report(data):
     if float(am8_wuzhou_D2) >= 7:
         station_warning += '<br> &nbsp;'
         station_warning += '梧州早八点水位已连续'
-        station_warning += am8_wuzhou_D2
+        station_warning += str(am8_wuzhou_D2)
         station_warning += '天低于2米，已触发枯水补贴！'
+        am8_wuzhou_BT += '<span style="background-color:#a800fa;border-radius:8px;line-height:30px;display:inline-block;padding: 4px 2px 5px;">&nbsp;2米枯水补贴&nbsp;&nbsp;</span>&nbsp;'
 
     if float(am8_wuzhou_D25) >= 7:
         station_warning += '<br> &nbsp;'
         station_warning += '梧州早八点水位已连续'
-        station_warning += am8_wuzhou_D25
+        station_warning += str(am8_wuzhou_D25)
         station_warning += '天低于2.5米，已触发枯水补贴！'
+        am8_wuzhou_BT += '<span style="background-color:#fe2d2d;border-radius:8px;line-height:30px;display:inline-block;padding: 4px 2px 5px;">&nbsp;2.5米枯水补贴&nbsp;&nbsp;</span>&nbsp;'
 
     swC = "green"
     
@@ -873,6 +985,9 @@ def generate_html_report(data):
 
     if latest_wuzhou_QK == ' ':
         latest_wuzhou_QK += '<span class="status-blue">水位正常&nbsp;</span>'
+
+    if am8_wuzhou_BT == ' ':
+        am8_wuzhou_BT += '<span class="status-blue">&nbsp;无补贴触发&nbsp;</span>'
 
     #水库预警文字
     reservoir_warning = ' '
@@ -1076,6 +1191,16 @@ def generate_html_report(data):
     if am8_datengxia_rkll != '-' and am8_datengxia_dataTime == today:
         dtxS = '✅'
 
+    # 计算梧州3小时水位预报
+    wuzhou_forecast = calc_wuzhou_forecast(realtime_history, hours=3)
+    wuzhou_forecast_text = wuzhou_forecast['forecast_text']
+    if wuzhou_forecast['forecast_trend'] == '上升':
+        wuzhou_forecast_color = 'wRed'
+    elif wuzhou_forecast['forecast_trend'] == '下降':
+        wuzhou_forecast_color = 'wGreen'
+    else:
+        wuzhou_forecast_color = 'blue'
+
     # 添加状态显示区域
     html_content += f"""
         
@@ -1130,6 +1255,16 @@ def generate_html_report(data):
                 <span class="status-label">连续</span>
                 <span class="status-value status-purple" style="font-size:50px;">
                     {am8_wuzhou_D2}<span style="font-size:25px;"> 天低于2米&nbsp;</span>
+                </span>
+            </div>
+            <div class="status-item" style="margin-top:5px">
+                <span class="status-label">梧州水位预报：</span>
+                <span class="status-value status-{wuzhou_forecast_color}" style="font-size:30px;">
+                    {wuzhou_forecast_text}&nbsp;&nbsp;&nbsp;
+                </span>
+                <span class="status-label">当前触发补贴：</span>
+                <span class="status-value" style="font-size:25px;color:white">
+                    {am8_wuzhou_BT}
                 </span>
             </div>
         </div>
@@ -1236,12 +1371,72 @@ def generate_html_report(data):
         datasets.append(f"""
                 {{
                     label: '{station}',
-                    data: {water_levels},
+                    data: {json.dumps(water_levels)},
                     borderColor: '{colors[i]}',
                     backgroundColor: '{colors[i]}',
                     tension: 0.1,
                     fill: false
                 }}""")
+
+    # 在梧州曲线末尾添加预报虚线（复用前面已计算的 wuzhou_forecast）
+    if wuzhou_forecast['forecast_values']:
+        forecast_count = len(wuzhou_forecast['forecast_values'])
+        # 给所有站点数据补 null，使长度与 labels 一致
+        for ds in datasets:
+            # datasets 中每个是字符串，需要重新构建
+            pass
+        
+        # 重新构建所有数据集，补 null
+        datasets = []
+        for i, station in enumerate(stations):
+            water_levels = []
+            for record in chart_data:
+                station_data = record.get('站点实时数据', {})
+                water_level = station_data.get(station, {}).get('Z', 0)
+                try:
+                    water_levels.append(float(water_level))
+                except (ValueError, TypeError):
+                    water_levels.append(0)
+            # 补 null 对齐预报标签
+            water_levels += [None] * forecast_count
+
+            datasets.append(f"""
+                {{
+                    label: '{station}',
+                    data: {json.dumps(water_levels)},
+                    borderColor: '{colors[i]}',
+                    backgroundColor: '{colors[i]}',
+                    tension: 0.1,
+                    fill: false
+                }}""")
+
+        # 梧州预报虚线
+        wuzhou_data = []
+        for record in chart_data:
+            station_data = record.get('站点实时数据', {})
+            z = station_data.get('梧州', {}).get('Z', 0)
+            try:
+                wuzhou_data.append(float(z))
+            except (ValueError, TypeError):
+                wuzhou_data.append(0)
+        # 前面用null填充，从最后一个实际数据点开始连接预报值
+        forecast_padded = [None] * (len(wuzhou_data) - 1) + [wuzhou_data[-1]] + wuzhou_forecast['forecast_values']
+
+        datasets.append(f"""
+                {{
+                    label: '梧州(预报)',
+                    data: {json.dumps(forecast_padded)},
+                    borderColor: 'rgb(255, 99, 132)',
+                    backgroundColor: 'rgb(255, 99, 132)',
+                    borderDash: [8, 4],
+                    tension: 0.1,
+                    fill: false,
+                    pointStyle: 'triangle',
+                    pointRadius: 5
+                }}""")
+
+        # 预报时间标签加到 labels 末尾
+        labels = labels + wuzhou_forecast['forecast_labels']
 
     html_content += f"""
 
@@ -1847,8 +2042,8 @@ def main():
 if __name__ == "__main__":
     main()
 
-    # 循环测试位
-    loop_tag = 1
+    # 循环测试位 0则不循环执行 1则循环执行
+    loop_tag = 0
     if loop_tag == 1:
         # 调度main函数 每一小时执行一次，先试试2分钟一次
         schedule.every(59).minutes.do(main)
