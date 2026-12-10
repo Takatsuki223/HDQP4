@@ -400,7 +400,7 @@ def calc_wuzhou_forecast(realtime_history, hours=3):
     forecast_values = []
     forecast_labels = []
     for h in range(1, hours + 1):
-        forecast_z = round(current_z + avg_rate_per_hour * h, 2)
+        forecast_z = round(current_z + avg_rate_per_hour * h - avg_rate_per_hour * 0.28 * h, 2)
         forecast_values.append(forecast_z)
 
         # 计算预报时间标签
@@ -422,6 +422,8 @@ def calc_wuzhou_forecast(realtime_history, hours=3):
         else:
             forecast_labels.append(f"+{h}h")
 
+    print(f"梧州水位预报情况: {forecast_values}")
+
     # 趋势判断
     if avg_rate_per_hour > 0.01:
         trend = '上升'
@@ -434,7 +436,7 @@ def calc_wuzhou_forecast(realtime_history, hours=3):
     direction = '▲' if avg_rate_per_hour > 0 else ('▼' if avg_rate_per_hour < 0 else '→')
     result['forecast_values'] = forecast_values
     result['forecast_labels'] = forecast_labels
-    result['forecast_text'] = f"预计{hours}小时后水位为{forecast_values[-1]}m（{trend}{direction}）"
+    result['forecast_text'] = f"预计{hours}小时后水位{trend}至{forecast_values[-1]}m {direction}"
     result['forecast_trend'] = trend
 
     print(f"梧州水位预报: {result['forecast_text']}")
