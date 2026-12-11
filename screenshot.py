@@ -356,6 +356,9 @@ def calc_wuzhou_forecast(realtime_history, hours=3):
 
     if not realtime_history or len(realtime_history) < 2:
         return result
+    
+    # 获取最新的梧州变化值
+    latest_wuzhou_changeV = float(realtime_history[-1].get('站点实时数据', {}).get('梧州', {}).get('变化值', '0'))
 
     # 提取梧州最近的水位数据
     wuzhou_data = []
@@ -392,6 +395,7 @@ def calc_wuzhou_forecast(realtime_history, hours=3):
         return result
 
     avg_rate_per_hour = total_change / total_hours  # 每小时平均变化
+    avg_rate_per_hour = math.copysign(avg_rate_per_hour, latest_wuzhou_changeV) #让平均变化率和最新变化值同号
     print(f"梧州水位变化率: {avg_rate_per_hour:.2f}")
 
     # 当前最新水位
@@ -1089,7 +1093,7 @@ def generate_html_report(data):
             reservoir_warning += '、'
         else:
             reservoir_warning += '<br> &nbsp;'
-        reservoir_warning += '长洲枢纽'
+        reservoir_warning += '长洲船闸'
         if float(am8_changzhou_ckll) >= 15000:
             reservoir_warning += '(出库流量达'
             reservoir_warning += am8_changzhou_ckll
@@ -1125,7 +1129,7 @@ def generate_html_report(data):
             reservoir_warning += '、'
         else:
             reservoir_warning += '<br> &nbsp;'
-        reservoir_warning += '长洲枢纽(已超'
+        reservoir_warning += '长洲船闸(已超'
         reservoir_warning += str(format((float(am8_changzhou_data)-20.6), '.2f'))
         reservoir_warning += '米）'
         am8_changzhou_color = 'red'
@@ -1156,7 +1160,7 @@ def generate_html_report(data):
             reservoir_warning += '、'
         else:
             reservoir_warning += '<br> &nbsp;'
-        reservoir_warning += '长洲枢纽'
+        reservoir_warning += '长洲船闸'
         am8_changzhou_color = 'orange'
         r4 = 1
     if r4 != 0:
@@ -1189,7 +1193,7 @@ def generate_html_report(data):
             reservoir_warning += '、'
         else:
             reservoir_warning += '<br> &nbsp;'
-        reservoir_warning += '长洲枢纽(还差'
+        reservoir_warning += '长洲船闸(还差'
         reservoir_warning += str(format(20.6-float(am8_changzhou_data), '.2f'))
         reservoir_warning += '米）'
         am8_changzhou_color = 'orange'
@@ -1348,7 +1352,7 @@ def generate_html_report(data):
         <div class="cc">
             <span style="color:#414141; font-size:100%"> 最新实时数据/今日早八点数据是否获取 </span> <span class="cc" style="font-size:75%">&nbsp;&nbsp;&nbsp;&nbsp;已获取到数据 </span><span class="c-c" style="font-size:75%">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;未获取到数据&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#727272;font-size:100%">大藤峡枢纽、贵港枢纽数据可能会在10点左右才更新。</span></span> <br>
             <div style="display: flex; justify-content:space-between; align-items: center;">
-                <span class="c{latest_wuzhou_desc}c">&nbsp;&nbsp;{wzS}梧州</span><span class="c{latest_pn_desc}c">{pnS}平南</span><span class="c{latest_gg_desc}c">{ggS}贵港</span><span class="c{latest_nn_desc}c">{nnS}南宁</span><span class="c{latest_wuxuan_desc}c">{wxS}武宣</span><span class="c{latest_laibing_desc}c">{lbS}来宾</span><span class="c{am8_changzhou_rkll}c">{czS}长洲枢纽</span><span class="c{am8_datengxia_rkll}c">{dtxS}大藤峡枢纽</span><span class="c{am8_guigang_rkll}c">{GgS}贵港枢纽&nbsp;&nbsp;</span>
+                <span class="c{latest_wuzhou_desc}c">&nbsp;&nbsp;{wzS}梧州</span><span class="c{latest_pn_desc}c">{pnS}平南</span><span class="c{latest_gg_desc}c">{ggS}贵港</span><span class="c{latest_nn_desc}c">{nnS}南宁</span><span class="c{latest_wuxuan_desc}c">{wxS}武宣</span><span class="c{latest_laibing_desc}c">{lbS}来宾</span><span class="c{am8_changzhou_rkll}c">{czS}长洲船闸</span><span class="c{am8_datengxia_rkll}c">{dtxS}大藤峡枢纽</span><span class="c{am8_guigang_rkll}c">{GgS}贵港枢纽&nbsp;&nbsp;</span>
             </div>
         </div>
 
@@ -1597,7 +1601,7 @@ def parse_water_level_data(html_content, publish_date):
 def ocr_image(img_filename):
     """对图片进行OCR识别，返回识别结果"""
     #测试deepseek的ocr的服务
-    api = 'sk-a235d1646c04491096ae888bf57b2292'
+    api = 'sk-a27b359f65ec452e85d0d62f3417da51'
 
     with open(os.path.join(get_app_dir(), img_filename), "rb") as f:
         response = requests.post(
@@ -2066,7 +2070,7 @@ if __name__ == "__main__":
     main()
 
     # 循环测试位 0则不循环执行 1则循环执行
-    loop_tag = 0
+    loop_tag = 1
     if loop_tag == 1:
         # 调度main函数 每一小时执行一次，先试试2分钟一次
         schedule.every(59).minutes.do(main)
