@@ -7,7 +7,7 @@ import json
 from datetime import datetime
 import os
 import sys
-
+import math
 
 def get_app_dir():
     """获取程序所在目录（兼容 PyInstaller 打包后的 exe 环境）"""
@@ -392,6 +392,7 @@ def calc_wuzhou_forecast(realtime_history, hours=3):
         return result
 
     avg_rate_per_hour = total_change / total_hours  # 每小时平均变化
+    print(f"梧州水位变化率: {avg_rate_per_hour:.2f}")
 
     # 当前最新水位
     current_z = recent[-1]['Z']
@@ -400,7 +401,8 @@ def calc_wuzhou_forecast(realtime_history, hours=3):
     forecast_values = []
     forecast_labels = []
     for h in range(1, hours + 1):
-        forecast_z = round(current_z + avg_rate_per_hour * h - avg_rate_per_hour * 0.28 * h, 2)
+        forecast_z = round(current_z + (avg_rate_per_hour * math.log(h + 1) / math.log(2)), 2)
+        print(f"预报第{h}小时水位: {forecast_z}")
         forecast_values.append(forecast_z)
 
         # 计算预报时间标签
@@ -991,6 +993,60 @@ def generate_html_report(data):
     if am8_wuzhou_BT == ' ':
         am8_wuzhou_BT += '<span class="status-blue">&nbsp;无补贴触发&nbsp;</span>'
 
+    today = datetime.now().strftime('%Y%m%d')
+    am8_wuzhou_time = '昨日'
+    if am8_wuzhou_datatime == today:
+        am8_wuzhou_time = '今日'
+
+    #各站点是否获取数据标识
+    wzS = '❎︎'
+    pnS = '❎︎'
+    wxS = '❎︎'
+    lbS = '❎︎'
+    ggS = '❎︎'
+    nnS = '❎︎'
+    czS = '❎︎'
+    GgS = '❎︎'
+    dtxS = '❎︎'
+
+    if latest_wuzhou_desc != '-':
+        wzS = '✅'
+    if latest_pn_desc != '-':
+        pnS = '✅'
+    if latest_wuxuan_desc != '-':
+        wxS = '✅'
+    if latest_laibing_desc != '-':
+        lbS = '✅'
+    if latest_gg_desc != '-':
+        ggS = '✅'
+    if latest_nn_desc != '-':
+        nnS = '✅'
+
+    if am8_changzhou_rkll != '-' and am8_changzhou_dataTime == today:
+        czS = '✅'
+    else:
+        czS = '❎︎'
+        am8_changzhou_rkll = '-'
+        am8_changzhou_ckll = '0'
+        am8_changzhou_data = '0'
+
+    if am8_guigang_rkll != '-' and am8_guigang_dataTime == today:
+        GgS = '✅'
+    else:
+        GgS = '❎︎'
+        am8_guigang_rkll = '-'
+        am8_guigang_ckll = '0'
+        am8_changzhou_data = '0'
+
+
+    if am8_datengxia_rkll != '-' and am8_datengxia_dataTime == today:
+        dtxS = '✅'
+    else:
+        dtxS = '❎︎'
+        am8_datengxia_rkll = '-'
+        am8_datengxia_ckll = '0'
+        am8_changzhou_data = '0'
+
     #水库预警文字
     reservoir_warning = ' '
 
@@ -1157,41 +1213,6 @@ def generate_html_report(data):
         rwC = "red"
     else:
         reservoir_warning += '无预警信息'
-
-    today = datetime.now().strftime('%Y%m%d')
-    am8_wuzhou_time = '昨日'
-    if am8_wuzhou_datatime == today:
-        am8_wuzhou_time = '今日'
-
-    #各站点是否获取数据标识
-    wzS = '❎︎'
-    pnS = '❎︎'
-    wxS = '❎︎'
-    lbS = '❎︎'
-    ggS = '❎︎'
-    nnS = '❎︎'
-    czS = '❎︎'
-    GgS = '❎︎'
-    dtxS = '❎︎'
-
-    if latest_wuzhou_desc != '-':
-        wzS = '✅'
-    if latest_pn_desc != '-':
-        pnS = '✅'
-    if latest_wuxuan_desc != '-':
-        wxS = '✅'
-    if latest_laibing_desc != '-':
-        lbS = '✅'
-    if latest_gg_desc != '-':
-        ggS = '✅'
-    if latest_nn_desc != '-':
-        nnS = '✅'
-    if am8_changzhou_rkll != '-' and am8_changzhou_dataTime == today:
-        czS = '✅'
-    if am8_guigang_rkll != '-' and am8_guigang_dataTime == today:
-        GgS = '✅'
-    if am8_datengxia_rkll != '-' and am8_datengxia_dataTime == today:
-        dtxS = '✅'
 
     # 计算梧州3小时水位预报
     wuzhou_forecast = calc_wuzhou_forecast(realtime_history, hours=3)
