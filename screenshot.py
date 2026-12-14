@@ -8,6 +8,7 @@ from datetime import datetime
 import os
 import sys
 import math
+#程序使用的DeepSeek的OCR服务，需要自己配置自己的APIKey！请移步本程序1606行自行配置！！
 
 def get_app_dir():
     """获取程序所在目录（兼容 PyInstaller 打包后的 exe 环境）"""
@@ -1600,8 +1601,9 @@ def parse_water_level_data(html_content, publish_date):
 
 def ocr_image(img_filename):
     """对图片进行OCR识别，返回识别结果"""
-    #测试deepseek的ocr的服务
-    api = 'sk-a27b359f65ec452e85d0d62f3417da51'
+
+    #使用的是deepseek的OCR服务，需要自己配置自己的DeepSeek的ApiKey！！！！！
+    api = '<API-KEY 你要自己填自己的才能用！！！>'
 
     with open(os.path.join(get_app_dir(), img_filename), "rb") as f:
         response = requests.post(
