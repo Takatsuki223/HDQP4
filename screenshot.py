@@ -433,17 +433,17 @@ def calc_wuzhou_forecast(realtime_history, hours=3):
 
     # 趋势判断
     if avg_rate_per_hour > 0.01:
-        trend = '上升'
+        trend = '上升至'
     elif avg_rate_per_hour < -0.01:
-        trend = '下降'
+        trend = '下降至'
     else:
-        trend = '较平稳'
+        trend = '大致平稳在'
 
     # 文字描述
     direction = '▲' if avg_rate_per_hour > 0 else ('▼' if avg_rate_per_hour < 0 else '→')
     result['forecast_values'] = forecast_values
     result['forecast_labels'] = forecast_labels
-    result['forecast_text'] = f"预计{hours}小时后水位{trend}至{forecast_values[-1]}m {direction}"
+    result['forecast_text'] = f"预计{hours}小时后水位{trend}{forecast_values[-1]}m {direction}"
     result['forecast_trend'] = trend
 
     print(f"梧州水位预报: {result['forecast_text']}")
@@ -578,7 +578,7 @@ def generate_html_report(data):
             font-weight: bold;
             line-height: 170%;
         }}
-        .c-c {{
+        .c0c {{
             color: orange;
         }}
         .image-section {{
@@ -658,19 +658,21 @@ def generate_html_report(data):
         #只拿早八点的水库船闸数据和梧州水位数据 
         am8_datengxia_data = sorted_data[-1].get('枢纽数据',{}).get('大藤峡枢纽', {}).get('上游水位', '0')
         am8_datengxia_fs = sorted_data[-1].get('枢纽数据',{}).get('大藤峡枢纽', {}).get('是否放水', '0')
-        am8_datengxia_rkll = sorted_data[-1].get('枢纽数据',{}).get('大藤峡枢纽', {}).get('入库流量', '-')
+        am8_datengxia_rkll = sorted_data[-1].get('枢纽数据',{}).get('大藤峡枢纽', {}).get('入库流量', '0')
         am8_datengxia_ckll = sorted_data[-1].get('枢纽数据',{}).get('大藤峡枢纽', {}).get('出库流量', '0')
         am8_datengxia_dataTime = sorted_data[-1].get('枢纽数据',{}).get('大藤峡枢纽', {}).get('数据日期', '20260101')
 
         am8_guigang_data = sorted_data[-1].get('枢纽数据',{}).get('贵港枢纽', {}).get('上游水位', '0')
         am8_guigang_fs = sorted_data[-1].get('枢纽数据',{}).get('贵港枢纽', {}).get('是否放水', '0')
-        am8_guigang_rkll = sorted_data[-1].get('枢纽数据',{}).get('贵港枢纽', {}).get('入库流量', '-')
+        am8_guigang_rkll = sorted_data[-1].get('枢纽数据',{}).get('贵港枢纽', {}).get('入库流量', '0')
         am8_guigang_ckll = sorted_data[-1].get('枢纽数据',{}).get('贵港枢纽', {}).get('出库流量', '0')
         am8_guigang_dataTime = sorted_data[-1].get('枢纽数据',{}).get('贵港枢纽', {}).get('数据日期', '20260101')
 
         am8_changzhou_data = sorted_data[-1].get('枢纽数据',{}).get('长洲船闸', {}).get('上游水位', '0')
+        print('长洲8点水位：')
+        print(am8_changzhou_data)
         am8_changzhou_fs = sorted_data[-1].get('枢纽数据',{}).get('长洲船闸', {}).get('是否放水', '0')
-        am8_changzhou_rkll = sorted_data[-1].get('枢纽数据',{}).get('长洲船闸', {}).get('入库流量', '-')
+        am8_changzhou_rkll = sorted_data[-1].get('枢纽数据',{}).get('长洲船闸', {}).get('入库流量', '0')
         am8_changzhou_ckll = sorted_data[-1].get('枢纽数据',{}).get('长洲船闸', {}).get('出库流量', '0')
         am8_changzhou_dataTime = sorted_data[-1].get('枢纽数据',{}).get('长洲船闸', {}).get('数据日期', '20260101')
 
@@ -992,7 +994,7 @@ def generate_html_report(data):
     else:
         station_warning += '无预警信息'
 
-    if latest_wuzhou_QK == ' ':
+    if latest_wuzhou_QK == '':
         latest_wuzhou_QK += '<span class="status-blue">水位正常&nbsp;</span>'
 
     if am8_wuzhou_BT == ' ':
@@ -1027,30 +1029,30 @@ def generate_html_report(data):
     if latest_nn_desc != '-':
         nnS = '✅'
 
-    if am8_changzhou_rkll != '-' and am8_changzhou_dataTime == today:
+    if am8_changzhou_rkll != '0' and am8_changzhou_dataTime == today:
         czS = '✅'
     else:
         czS = '❎︎'
-        am8_changzhou_rkll = '-'
+        am8_changzhou_rkll = '0'
         am8_changzhou_ckll = '0'
         am8_changzhou_data = '0'
 
-    if am8_guigang_rkll != '-' and am8_guigang_dataTime == today:
+    if am8_guigang_rkll != '0' and am8_guigang_dataTime == today:
         GgS = '✅'
     else:
         GgS = '❎︎'
-        am8_guigang_rkll = '-'
+        am8_guigang_rkll = '0'
         am8_guigang_ckll = '0'
-        am8_changzhou_data = '0'
+        am8_guigang_data = '0'
 
 
-    if am8_datengxia_rkll != '-' and am8_datengxia_dataTime == today:
+    if am8_datengxia_rkll != '0' and am8_datengxia_dataTime == today:
         dtxS = '✅'
     else:
         dtxS = '❎︎'
-        am8_datengxia_rkll = '-'
+        am8_datengxia_rkll = '0'
         am8_datengxia_ckll = '0'
-        am8_changzhou_data = '0'
+        am8_datengxia_data = '0'
 
     #水库预警文字
     reservoir_warning = ' '
@@ -1603,7 +1605,7 @@ def ocr_image(img_filename):
     """对图片进行OCR识别，返回识别结果"""
 
     #使用的是deepseek的OCR服务，需要自己配置自己的DeepSeek的ApiKey！！！！！
-    api = '<API-KEY 你要自己填自己的才能用！！！>'
+    api = '需要填入你自己的deepseek api KEY！'
 
     with open(os.path.join(get_app_dir(), img_filename), "rb") as f:
         response = requests.post(
