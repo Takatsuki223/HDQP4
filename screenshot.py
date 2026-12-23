@@ -337,15 +337,20 @@ def calc_wuzhou_consecutive_days(historical_data):
 def calc_wuzhou_forecast(realtime_history, hours=3):
     """基于梧州实时水位历史数据，预测未来N小时的水位
 
-    算法：取最近5个数据点，计算平均每小时变化率，线性外推。
-    如果数据点不足，则用能取到的点计算。
+    算法：
+      1. 提取梧州最近的水位数据，检查数据连续性（相邻数据时间差是否为1小时）
+      2. 仅取最近的连续数据段（不跨日/断档）
+      3. 连续数据 >= 3个点：取最近2个变化值的均值作为变化率
+         连续数据 == 2个点：取1个变化值作为变化率
+         连续数据 <= 1个点：变化率置0
+      4. 线性外推未来N小时
 
     返回:
       {
-        'forecast_values': [float, ...],  # 未来N小时的预报水位值列表
-        'forecast_labels': [str, ...],    # 对应的标签如 "15:00"
-        'forecast_text': str,             # 文字描述
-        'forecast_trend': str,            # '上升' / '下降' / '平稳'
+        'forecast_values': [float, ...],
+        'forecast_labels': [str, ...],
+        'forecast_text': str,
+        'forecast_trend': str,
       }
     """
     result = {
@@ -355,81 +360,104 @@ def calc_wuzhou_forecast(realtime_history, hours=3):
         'forecast_trend': '平稳',
     }
 
-    if not realtime_history or len(realtime_history) < 2:
+    if not realtime_history:
         return result
-    
-    # 获取最新的梧州变化值
-    latest_wuzhou_changeV = float(realtime_history[-1].get('站点实时数据', {}).get('梧州', {}).get('变化值', '0'))
 
-    # 提取梧州最近的水位数据
+    # 提取梧州所有水位数据（含时间）
     wuzhou_data = []
     for batch in realtime_history:
         rt_data = batch.get('站点实时数据', {})
         wuzhou = rt_data.get('梧州', {})
         z = wuzhou.get('Z')
-        tm = wuzhou.get('TM', '')
+        tm = str(wuzhou.get('TM', ''))
         if z is not None:
             try:
                 wuzhou_data.append({
                     'Z': float(z),
-                    'TM': str(tm),
+                    'TM': tm,
                 })
             except (ValueError, TypeError):
                 pass
 
-    if len(wuzhou_data) < 2:
+    if not wuzhou_data:
         return result
 
-    # 取最近3个点（或全部）
-    recent = wuzhou_data[-3:] if len(wuzhou_data) >= 3 else wuzhou_data
+    # 解析 TM 时间为 (月, 日, 时, 分)，用于判断连续性
+    def parse_tm(tm_str):
+        match = re.search(r'(\d{2})-(\d{2})\s+(\d{2}):(\d{2})', tm_str)
+        if match:
+            return int(match.group(1)), int(match.group(2)), int(match.group(3)), int(match.group(4))
+        return None
 
-    # 计算平均每小时变化率
-    total_change = 0.0
-    total_hours = 0
-    for i in range(1, len(recent)):
-        delta = recent[i]['Z'] - recent[i-1]['Z']
-        # 尝试从TM中提取时间差（假设每小时一个数据点）
-        total_change += delta
-        total_hours += 1
+    # 计算两个 TM 之间的小时差
+    def hours_diff(tm1, tm2):
+        t1 = parse_tm(tm1)
+        t2 = parse_tm(tm2)
+        if not t1 or not t2:
+            return None
+        # 粗略计算：按天换算（假设每月30天）
+        total1 = t1[0] * 30 * 24 + t1[1] * 24 + t1[2] + t1[3] / 60.0
+        total2 = t2[0] * 30 * 24 + t2[1] * 24 + t2[2] + t2[3] / 60.0
+        return abs(total2 - total1)
 
-    if total_hours == 0:
-        return result
-
-    avg_rate_per_hour = total_change / total_hours  # 每小时平均变化
-    avg_rate_per_hour = math.copysign(avg_rate_per_hour, latest_wuzhou_changeV) #让平均变化率和最新变化值同号
-    print(f"梧州水位变化率: {avg_rate_per_hour:.2f}")
+    # 从最新数据往回找连续的数据段（时间差约1小时才算连续）
+    continuous = [wuzhou_data[-1]]
+    for i in range(len(wuzhou_data) - 2, -1, -1):
+        diff = hours_diff(wuzhou_data[i]['TM'], wuzhou_data[i + 1]['TM'])
+        if diff is not None and 0.5 <= diff <= 1.5:
+            continuous.insert(0, wuzhou_data[i])
+        else:
+            break  # 数据不连续，停止往回找
 
     # 当前最新水位
-    current_z = recent[-1]['Z']
+    current_z = continuous[-1]['Z']
 
-    # 预报未来N小时
+    # 根据连续数据点数量计算变化率
+    if len(continuous) >= 3:
+        # 取最近2个变化值的均值
+        delta1 = continuous[-1]['Z'] - continuous[-2]['Z']
+        delta2 = continuous[-2]['Z'] - continuous[-3]['Z']
+        avg_rate_per_hour = (delta1 + delta2) / 2.0
+    elif len(continuous) == 2:
+        # 只有2个连续点，取1个变化值
+        avg_rate_per_hour = continuous[-1]['Z'] - continuous[-2]['Z']
+    else:
+        # 只有1个点，变化率置0
+        avg_rate_per_hour = 0.0
+
+    # 获取最新的梧州变化值，强制平均变化率和最新变化值同号
+    latest_wuzhou_changeV = 0.0
+    try:
+        latest_wuzhou_changeV = float(realtime_history[-1].get('站点实时数据', {}).get('梧州', {}).get('变化值', '0'))
+    except (ValueError, TypeError):
+        latest_wuzhou_changeV = 0.0
+    avg_rate_per_hour = math.copysign(avg_rate_per_hour, latest_wuzhou_changeV) if latest_wuzhou_changeV != 0 else avg_rate_per_hour
+
+    print(f"梧州水位变化率: {avg_rate_per_hour:.4f}/h (连续数据点: {len(continuous)})")
+
+    # 预报未来N小时（使用对数衰减）
     forecast_values = []
     forecast_labels = []
     for h in range(1, hours + 1):
         forecast_z = round(current_z + (avg_rate_per_hour * math.log(h + 1) / math.log(2)), 2)
-        print(f"预报第{h}小时水位: {forecast_z}")
         forecast_values.append(forecast_z)
 
         # 计算预报时间标签
-        last_tm = str(recent[-1]['TM'])
+        last_tm = str(continuous[-1]['TM'])
         match = re.search(r'(\d{2})-(\d{2})\s+(\d{2}):(\d{2})', last_tm)
         if match:
             month = int(match.group(1))
             day = int(match.group(2))
             hour = int(match.group(3))
             minute = int(match.group(4))
-            # 简单加小时，不处理跨月
             new_hour = hour + h
             new_day = day
-            new_month = month
             while new_hour >= 24:
                 new_hour -= 24
                 new_day += 1
             forecast_labels.append(f"{new_day}日{new_hour:02d}:{minute:02d}")
         else:
             forecast_labels.append(f"+{h}h")
-
-    print(f"梧州水位预报情况: {forecast_values}")
 
     # 趋势判断
     if avg_rate_per_hour > 0.01:
@@ -439,7 +467,6 @@ def calc_wuzhou_forecast(realtime_history, hours=3):
     else:
         trend = '大致平稳在'
 
-    # 文字描述
     direction = '▲' if avg_rate_per_hour > 0 else ('▼' if avg_rate_per_hour < 0 else '→')
     result['forecast_values'] = forecast_values
     result['forecast_labels'] = forecast_labels
@@ -669,8 +696,6 @@ def generate_html_report(data):
         am8_guigang_dataTime = sorted_data[-1].get('枢纽数据',{}).get('贵港枢纽', {}).get('数据日期', '20260101')
 
         am8_changzhou_data = sorted_data[-1].get('枢纽数据',{}).get('长洲船闸', {}).get('上游水位', '0')
-        print('长洲8点水位：')
-        print(am8_changzhou_data)
         am8_changzhou_fs = sorted_data[-1].get('枢纽数据',{}).get('长洲船闸', {}).get('是否放水', '0')
         am8_changzhou_rkll = sorted_data[-1].get('枢纽数据',{}).get('长洲船闸', {}).get('入库流量', '0')
         am8_changzhou_ckll = sorted_data[-1].get('枢纽数据',{}).get('长洲船闸', {}).get('出库流量', '0')
@@ -1036,6 +1061,7 @@ def generate_html_report(data):
         am8_changzhou_rkll = '0'
         am8_changzhou_ckll = '0'
         am8_changzhou_data = '0'
+        am8_changzhou_fs = 0
 
     if am8_guigang_rkll != '0' and am8_guigang_dataTime == today:
         GgS = '✅'
@@ -1044,6 +1070,7 @@ def generate_html_report(data):
         am8_guigang_rkll = '0'
         am8_guigang_ckll = '0'
         am8_guigang_data = '0'
+        am8_guigang_fs = 0
 
 
     if am8_datengxia_rkll != '0' and am8_datengxia_dataTime == today:
@@ -1053,6 +1080,7 @@ def generate_html_report(data):
         am8_datengxia_rkll = '0'
         am8_datengxia_ckll = '0'
         am8_datengxia_data = '0'
+        am8_datengxia_fs = 0
 
     #水库预警文字
     reservoir_warning = ' '
@@ -1096,7 +1124,7 @@ def generate_html_report(data):
             reservoir_warning += '、'
         else:
             reservoir_warning += '<br> &nbsp;'
-        reservoir_warning += '长洲船闸'
+        reservoir_warning += '长洲枢纽'
         if float(am8_changzhou_ckll) >= 15000:
             reservoir_warning += '(出库流量达'
             reservoir_warning += am8_changzhou_ckll
@@ -1132,7 +1160,7 @@ def generate_html_report(data):
             reservoir_warning += '、'
         else:
             reservoir_warning += '<br> &nbsp;'
-        reservoir_warning += '长洲船闸(已超'
+        reservoir_warning += '长洲枢纽(已超'
         reservoir_warning += str(format((float(am8_changzhou_data)-20.6), '.2f'))
         reservoir_warning += '米）'
         am8_changzhou_color = 'red'
@@ -1163,7 +1191,7 @@ def generate_html_report(data):
             reservoir_warning += '、'
         else:
             reservoir_warning += '<br> &nbsp;'
-        reservoir_warning += '长洲船闸'
+        reservoir_warning += '长洲枢纽'
         am8_changzhou_color = 'orange'
         r4 = 1
     if r4 != 0:
@@ -1196,7 +1224,7 @@ def generate_html_report(data):
             reservoir_warning += '、'
         else:
             reservoir_warning += '<br> &nbsp;'
-        reservoir_warning += '长洲船闸(还差'
+        reservoir_warning += '长洲枢纽(还差'
         reservoir_warning += str(format(20.6-float(am8_changzhou_data), '.2f'))
         reservoir_warning += '米）'
         am8_changzhou_color = 'orange'
@@ -1355,7 +1383,7 @@ def generate_html_report(data):
         <div class="cc">
             <span style="color:#414141; font-size:100%"> 最新实时数据/今日早八点数据是否获取 </span> <span class="cc" style="font-size:75%">&nbsp;&nbsp;&nbsp;&nbsp;已获取到数据 </span><span class="c-c" style="font-size:75%">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;未获取到数据&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#727272;font-size:100%">大藤峡枢纽、贵港枢纽数据可能会在10点左右才更新。</span></span> <br>
             <div style="display: flex; justify-content:space-between; align-items: center;">
-                <span class="c{latest_wuzhou_desc}c">&nbsp;&nbsp;{wzS}梧州</span><span class="c{latest_pn_desc}c">{pnS}平南</span><span class="c{latest_gg_desc}c">{ggS}贵港</span><span class="c{latest_nn_desc}c">{nnS}南宁</span><span class="c{latest_wuxuan_desc}c">{wxS}武宣</span><span class="c{latest_laibing_desc}c">{lbS}来宾</span><span class="c{am8_changzhou_rkll}c">{czS}长洲船闸</span><span class="c{am8_datengxia_rkll}c">{dtxS}大藤峡枢纽</span><span class="c{am8_guigang_rkll}c">{GgS}贵港枢纽&nbsp;&nbsp;</span>
+                <span class="c{latest_wuzhou_desc}c">&nbsp;&nbsp;{wzS}梧州</span><span class="c{latest_pn_desc}c">{pnS}平南</span><span class="c{latest_gg_desc}c">{ggS}贵港</span><span class="c{latest_nn_desc}c">{nnS}南宁</span><span class="c{latest_wuxuan_desc}c">{wxS}武宣</span><span class="c{latest_laibing_desc}c">{lbS}来宾</span><span class="c{am8_changzhou_rkll}c">{czS}长洲枢纽</span><span class="c{am8_datengxia_rkll}c">{dtxS}大藤峡枢纽</span><span class="c{am8_guigang_rkll}c">{GgS}贵港枢纽&nbsp;&nbsp;</span>
             </div>
         </div>
 
@@ -1605,7 +1633,7 @@ def ocr_image(img_filename):
     """对图片进行OCR识别，返回识别结果"""
 
     #使用的是deepseek的OCR服务，需要自己配置自己的DeepSeek的ApiKey！！！！！
-    api = '需要填入你自己的deepseek api KEY！'
+    api = '请填入你自己的apiKey！'
 
     with open(os.path.join(get_app_dir(), img_filename), "rb") as f:
         response = requests.post(
@@ -1809,7 +1837,7 @@ def main():
     existing_historical = load_data()
     if existing_historical:
         latest_record = existing_historical[-1]
-        # 检查最新记录中梧州、长洲船闸、大藤峡枢纽、贵港枢纽的"数据日期"是否都等于今天
+        # 检查最新记录中梧州、长洲枢纽、大藤峡枢纽、贵港枢纽的"数据日期"是否都等于今天
         check_items = [
             latest_record.get('站点数据', {}).get('梧州', {}),
             latest_record.get('枢纽数据', {}).get('长洲船闸', {}),
